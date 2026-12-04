@@ -197,8 +197,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hi
     <tr><td>Right run 右櫃</td><td>Depth 60, height 90 including countertop and 5 plinth. Left to right: open compartment 55 · 3 pairs of swing doors 3 × 90 · drawers 2 × 45 (3 high) · sink bay. 深 60、高 90（連枱面及 5 腳線）：開放格 55、掩門 3×90、抽屜 2×45（3 層）、星盆位。</td></tr>
     <tr><td class="q">Sink bay 星盆位</td><td>Not dimensioned on the drawing. It takes the remaining <b>105</b>. Open below (no doors), with drain pipe to the wall. Basin modelled at about 86 × 45 × 22 deep. <span class="q">Please confirm.</span></td></tr>
     <tr><td class="q">Worktop sockets 枱面插座</td><td>6 twin 13A sockets on the back edge of the worktop: 3 on the left run (centres at 47, 236, 425 from the left end) and 3 on the right run (30, 190, 330 from the pillar). Each one drops through the top into the cable trunking directly below. The nearest is about 85 cm from the sink. Modelled as surface desktop modules. <span class="q">Number, positions and type (surface vs pop-up) to confirm with the electrician.</span> 左右各 3 個雙位 13A 插座，由枱面下線槽供電。</td></tr>
-    <tr><td>Service gap 走線位</td><td>Right run carcass stands 7 off the wall. Cable trunking runs in this gap under the countertop. On the left run the trunking sits in the top back corner. 右櫃離牆 7，線槽藏於枱面下。</td></tr>
-    <tr><td>Horizontal pillar 橫柱</td><td>30 × 30 along the wall at floor level, behind both runs. In the right run it sits at the back bottom, so the bottom drawer and lower shelf are shallower in front of it.</td></tr>
+    <tr><td class="q">Back wall 背牆</td><td>A low wall up to worktop height (90) with a glass window above, split by the vertical pillar. The top band of the wall is <b>7</b> thicker than the part below. Both cupboard runs stand against this thicker band, so there is a 7 space behind them lower down. Band height is about <b>18</b>, scaled from the drawing. <span class="q">Please measure on site.</span> 矮牆至枱面高，上為玻璃窗；牆頂一段厚 7，下方較薄。</td></tr>
+    <tr><td>Cable trunking 線槽</td><td>Runs along the top back corner of both runs, under the top or worktop and in front of the thicker wall band. It feeds the worktop sockets. 線槽沿櫃頂後角，供電給枱面插座。</td></tr>
+    <tr><td>Horizontal pillar 橫柱</td><td>30 × 30 along the wall at floor level, behind both runs. In the right run it sits at the back bottom, so the bottom drawer and lower shelf are shallower in front of it. As drawn, its back lines up with the thicker wall band, so there is a 7 gap between the pillar and the lower wall. <span class="q">Confirm on site.</span></td></tr>
     <tr><td class="q">Vertical pillar 直柱</td><td>Width 50. Depth assumed 60 (flush with right run) and shown to 250 high. <span class="q">Confirm depth.</span></td></tr>
     <tr><td class="q">Indicative only 參考</td><td>Board thickness 1.8, shelf heights, drawer depths (45 / 45 / 26), tap position. <span class="q">Final to be set by contractor.</span></td></tr>
   </table>
@@ -1758,7 +1759,10 @@ try {
 const T = 1.8;                 // board thickness
 const L_LEN = 520, L_D = 30, H = 90;
 const P_X0 = 520, P_X1 = 570, P_D = 60, P_H = 250;     // vertical pillar
-const RX = 570, R_LEN = 520, R_D = 60, GAP = 7, PLINTH = 5, CT = 3; // right run
+const RX = 570, R_LEN = 520, R_D = 60, PLINTH = 5, CT = 3; // right run
+// back wall: a low wall up to worktop height with a glass window above it.
+// Its top band is 7 cm thicker (face at z = 0, the cupboards stand against it); below that the face steps back to z = -7.
+const STEP = 7, BAND_H = 18, W_OUT = -17, WIN_TOP = 250;
 const HP = 30;                 // horizontal pillar 30 x 30
 const L_BAYS = [0, 94.5, 189, 283.5, 378, 472.5, 520];  // 5 sliding bays + 1 swing bay
 const R_B = [0, 55, 145, 235, 325, 370, 415, 520].map(v => v + RX);
@@ -1850,6 +1854,8 @@ const M = {
   white:   mat({ color: 0xf6f6f4, roughness: 0.4 }),
   steel:   mat({ color: 0xd3d8dc, roughness: 0.28, metalness: 0.55 }),
   chrome:  mat({ color: 0xe7eaed, roughness: 0.15, metalness: 0.8 }),
+  frame:   mat({ color: 0xaeb4ba, roughness: 0.35, metalness: 0.5 }),
+  glass:   mat({ color: 0xbfe3f2, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false }),
   pipe:    mat({ color: 0x9aa3ab, roughness: 0.5 }, { glow: 0x22303a }),
 };
 const edgeMat = new THREE.LineBasicMaterial({ color: 0x4a3622, transparent: true, opacity: 0.28 });
@@ -1940,8 +1946,21 @@ const grid = new THREE.GridHelper(2400, 48, 0xbdb8b0, 0xcfcac2);
 grid.position.set(545, 0.05, 600); grid.material.transparent = true; grid.material.opacity = 0.55;
 scene.add(grid);
 
-box(root, M.wall, -60, 1150, 0, P_H, -20, 0, { edges: false });               // wall
-box(root, M.vpillar, P_X0, P_X1, 0, P_H, 0, P_D, { edges: false });          // vertical pillar W50
+box(root, M.wall, -60, 1150, 0, H - BAND_H, W_OUT, -STEP, { edges: false });   // low wall, thinner lower part
+box(root, M.wall, -60, 1150, H - BAND_H, H, W_OUT, 0, { edges: false });      // thicker top band (+7)
+box(root, M.wall, -60, 1150, WIN_TOP, WIN_TOP + 30, W_OUT, -STEP, { edges: false }); // wall above window
+box(root, M.vpillar, P_X0, P_X1, 0, WIN_TOP + 30, W_OUT, P_D, { edges: false }); // vertical pillar W50
+// glass window panels on top of the wall, either side of the pillar
+for (const [x0, x1] of [[-60, P_X0], [P_X1, 1150]]) {
+  const n = Math.round((x1 - x0) / 120), w = (x1 - x0) / n;
+  box(root, M.glass, x0, x1, H + 3, WIN_TOP - 3, -12.3, -11.7, { edges: false, cast: false });
+  box(root, M.frame, x0, x1, H, H + 3, -15, -9);                               // sill frame
+  box(root, M.frame, x0, x1, WIN_TOP - 3, WIN_TOP, -15, -9);                   // head frame
+  for (let k = 0; k <= n; k++) {
+    const xm = Math.min(Math.max(x0 + k * w, x0 + 2), x1 - 2);
+    box(root, M.frame, xm - 2, xm + 2, H + 3, WIN_TOP - 3, -15, -9);          // mullions
+  }
+}
 box(root, M.hpillar, -40, 1130, 0, HP, 0, HP, { edges: false });             // horizontal pillar 30x30
 
 // ======================================================================
@@ -1983,7 +2002,8 @@ for (let i = 0; i < 6; i++) {
 // ======================================================================
 const RF = R_D - T;           // carcass front 58.2 (doors 58.2–60)
 const TOP = H - CT;           // underside of countertop 87
-const RB = GAP + 0.6;         // back panel inner face
+const RB = 0.6;               // back panel inner face (panel against the thick wall band)
+const TRK_Y = 78;             // trunking runs y 78–86.5 in the top back corner, z 0.6–6.6
 
 // countertop with sink cut-out
 box(root, M.counter, RX, SINK.x0, TOP, H, 0, R_D + 1);
@@ -1991,8 +2011,8 @@ box(root, M.counter, SINK.x1, RX + R_LEN, TOP, H, 0, R_D + 1);
 box(root, M.counter, SINK.x0, SINK.x1, TOP, H, 0, SINK.z0);
 box(root, M.counter, SINK.x0, SINK.x1, TOP, H, SINK.z1, R_D + 1);
 // back panel, trunking, plinth
-box(root, M.inside, RX + T, RX + R_LEN - T, HP + T, TOP, GAP, RB);
-box(root, M.trunk, RX + T, RX + R_LEN - T, 78, TOP - 0.5, 0.5, 6.5);
+box(root, M.inside, RX + T, RX + R_LEN - T, HP + T, TRK_Y, 0, RB);
+box(root, M.trunk, RX + T, RX + R_LEN - T, TRK_Y, TOP - 0.5, RB, 6.6);
 box(root, M.carcass, RX + T, RX + R_LEN - T, 0, PLINTH, 53.2, 55);
 // carcass floor: low board in front of the pillar + step board on top of the pillar
 box(root, M.inside, RX + T, RX + R_LEN - T, PLINTH, PLINTH + T, HP + T, RF);
@@ -2002,7 +2022,11 @@ box(root, M.inside, RX + T, RX + R_LEN - T, HP, HP + T, RB, HP);
 function upright(x0, x1, isEnd) {
   const zf = isEnd ? R_D : RF, yb = isEnd ? 0 : PLINTH;
   box(root, M.carcass, x0, x1, yb, TOP, HP + T, zf);
-  box(root, M.carcass, x0, x1, HP + T, TOP, GAP, HP + T);
+  if (isEnd) box(root, M.carcass, x0, x1, HP + T, TOP, 0, HP + T);
+  else {                                  // partitions notched around the trunking
+    box(root, M.carcass, x0, x1, HP + T, TRK_Y, RB, HP + T);
+    box(root, M.carcass, x0, x1, TRK_Y, TOP, 7, HP + T);
+  }
 }
 upright(RX, RX + T, true);
 upright(RX + R_LEN - T, RX + R_LEN, true);
@@ -2047,7 +2071,7 @@ for (let c = 0; c < 2; c++) {
   tube(root, M.chrome, [[tx, H + 3, tz], [tx, H + 24, tz], [tx, H + 31, tz + 7], [tx, H + 27, tz + 15], [tx, H + 19, tz + 17]], 1.2);
   const lever = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 9), M.chrome);
   lever.position.set(tx + 3.2, H + 12, tz + 3); lever.rotation.x = -0.5; root.add(lever);
-  tube(root, M.pipe, [[cx, yb, cz], [cx, 50, cz], [cx, 42, cz - 3], [cx, 40, cz - 10], [cx, 40, 0]], 2.2);
+  tube(root, M.pipe, [[cx, yb, cz], [cx, 50, cz], [cx, 42, cz - 3], [cx, 40, cz - 10], [cx, 40, -STEP]], 2.2);
 }
 
 // ======================================================================
@@ -2127,7 +2151,8 @@ function rebuildCaps() {
     if (Math.abs(_q.w) < 0.9999) continue;                 // a door that is swung open
     _b.setFromObject(m);
     if (x <= _b.min.x || x >= _b.max.x) continue;
-    const col = m.material.userData.capCol ?? CAP_COL.get(m.material) ?? 0x6b4630;
+    if (m.material === M.glass) continue;
+    const col = m.material.userData.capCol ?? CAP_COL.get(m.material) ?? (m.material.map ? 0x6b4630 : m.material.color.getHex());
     const p = new THREE.Mesh(capGeo, capMat(col));
     p.rotation.y = Math.PI / 2;
     p.scale.set(_b.max.z - _b.min.z, _b.max.y - _b.min.y, 1);
@@ -2186,19 +2211,21 @@ dim(dimsMain, 'dim', [L_BAYS[5], H + 8, LF], [L_BAYS[6], H + 8, LF], '47.5', Y);
 dim(dimsMain, 'dim', [RX + R_LEN + 12, 0, R_D], [RX + R_LEN + 12, H, R_D], '90', X);
 dim(dimsMain, 'dim', [RX + R_LEN + 26, 0, R_D], [RX + R_LEN + 26, PLINTH, R_D], '5', X);
 dim(dimsMain, 'dim', [RX + R_LEN, H + 18, 0], [RX + R_LEN, H + 18, R_D], '60', Y);
-dim(dimsMain, 'dim', [RX + R_LEN + 8, 76, 0], [RX + R_LEN + 8, 76, GAP], '7', Y);
+dim(dimsMain, 'dim', [1150, 50, -STEP], [1150, 50, 0], '7', Y);
+dim(dimsMain, 'dim', [1150, H - BAND_H, 8], [1150, H, 8], '≈18', X, true);
 const segs = [[0, 1, '55'], [1, 2, '90'], [2, 3, '90'], [3, 4, '90'], [4, 6, '90'], [6, 7, '105']];
 segs.forEach(([i, j, t]) => dim(dimsMain, 'dim', [R_B[i], H + 8, R_D], [R_B[j], H + 8, R_D], t, Y, t === '105'));
 dim(dimsMain, 'dim', [P_X1 + 0.5, 0, P_D + 6], [P_X1 + 0.5, HP, P_D + 6], '30', X);
 // section dims (placed at the cut)
 function secDims(g, d, front, right) {
+  dim(g, 'sdim', [0, H - BAND_H, W_OUT - 8], [0, H, W_OUT - 8], '≈18', Z, true);
+  dim(g, 'sdim', [0, 50, -STEP], [0, 50, 0], '7', Y);
   dim(g, 'sdim', [0, 0, front + 10], [0, H, front + 10], '90', Z);
   dim(g, 'sdim', [0, H + 30, 0], [0, H + 30, front], String(d), Y);
   dim(g, 'sdim', [0, -8, 0], [0, -8, HP], '30', Y);
-  dim(g, 'sdim', [0, 0, -8], [0, HP, -8], '30', Z);
+  dim(g, 'sdim', [0, 0, -3.5], [0, HP, -3.5], '30', Z);
   if (right) {
     dim(g, 'sdim', [0, 0, front + 20], [0, PLINTH, front + 20], '5', Z);
-    dim(g, 'sdim', [0, 80, 0], [0, 80, GAP], '7', Y);
   } else {
     dim(g, 'sdim', [0, 0, front + 20], [0, HP, front + 20], '30', Z);
   }
@@ -2208,7 +2235,11 @@ secDims(secDimsR, R_D, R_D, true);
 // section tags (follow the cut)
 const secAnchor = new THREE.Group(); scene.add(secAnchor);
 const sTag = (pos, en, zh, side) => addTag(pos, en, zh, secAnchor, 'stag', side);
-sTag([0, 100, -10], 'Wall', '牆', 'L'); sTag([0, 100, -10], 'Wall', '牆', 'R');
+for (const side of ['L', 'R']) {
+  sTag([0, 45, -12], 'Wall', '牆', side).flip();
+  sTag([0, 160, -12], 'Glass window', '玻璃窗', side);
+  sTag([0, H - BAND_H / 2, -12], 'Wall band +7 thicker', '牆頂加厚 7', side);
+}
 sTag([0, 15, 12], 'Horizontal pillar 30×30', '橫柱', 'L'); sTag([0, 15, 12], 'Horizontal pillar 30×30', '橫柱', 'R');
 sTag([0, 85, 3], 'Cable trunking', '線槽', 'L').flip(); sTag([0, 81, 3.5], 'Cable trunking', '線槽', 'R').flip();
 sTag([0, 89, 40], 'Countertop', '枱面', 'R');
@@ -2224,7 +2255,8 @@ addTag([496, 72, LF], 'Swing door', '掩門');
 addTag([300, 15, LF], 'Panel over pillar', '橫柱包板');
 addTag([-20, HP, 15], 'Horizontal pillar 30×30', '橫柱');
 addTag([545, 170, P_D], 'Vertical pillar W50', '直柱');
-addTag([320, 190, 0], 'Wall', '牆');
+addTag([300, 175, -12], 'Glass window', '玻璃窗');
+addTag([-40, 70, -STEP], 'Low wall', '矮牆');
 addTag([RX + 27, 30, 58], 'Open compartment', '開放格');
 addTag([RX + 190, 64, R_D], 'Swing doors', '掩門');
 addTag([R_B[5], 80, R_D], 'Drawers', '抽屜');
